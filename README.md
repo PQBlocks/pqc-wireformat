@@ -46,6 +46,54 @@ print(ss_sender == ss_receiver, received.payload)                    # True b'he
 - **Maintained primitives only.** Every primitive is delegated to liboqs or pyca. No cryptographic algorithm is re-implemented here.
 - **Honest test record:** 219 tests (209 pass, 10 skipped), with 98 % statement coverage. With the official vector corpus configured (`PQBLOCKS_VECTORS`), 218 pass and 1 is skipped: the ML-KEM and SLH-DSA tests then compare this package's outputs with the NIST ACVP vectors. [TESTING.md](TESTING.md) says plainly what the tests do **not** check; in particular, no ML-DSA output is compared with a vector.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    App["Python Service / Caller (pqblocks_wire)"]
+
+    subgraph Primitives["PQC & Classical Wrappers"]
+        MLKEM["mlkem.py (MLKEMWrapper via liboqs; optional kyber-py KAT)"]
+        MLDSA["mldsa.py (MLDSAWrapper via liboqs)"]
+        SLHDSA["slhdsa.py (SLHDSASignatureWrapper via liboqs)"]
+        Comp["composite_sig.py (ML-DSA-65 via liboqs + Ed25519 via pyca)"]
+        Hyb["hybrid.py (X25519 via pyca + ML-KEM-768 via liboqs -> SHA-256)"]
+    end
+
+    subgraph Framing["Binary Framing (wireformat.py)"]
+        Enc["encode_wire_format (MAGIC PQCWF1, v1, flags, u32 lengths)"]
+        Dec["decode_wire_format (Strict bounds & EOF check -> DecodedWireFormat)"]
+    end
+
+    App --> MLKEM & MLDSA & SLHDSA & Comp & Hyb
+    MLKEM & MLDSA & SLHDSA & Comp & Hyb --> Enc
+    Enc -->|"PQCWF1 Frame"| Dec
+    Dec -->|"DecodedWireFormat or WireFormatError"| App
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Sender as "Sender Service"
+    participant Wrappers as "mlkem.py / composite_sig.py"
+    participant Wire as "wireformat.py"
+    participant Receiver as "Receiver Service"
+
+    Sender->>Wrappers: "encapsulate_mlkem(pk, 'ML-KEM-768')"
+    Wrappers-->>Sender: "(ct, ss_sender)"
+    Sender->>Wrappers: "composite_sign(composite_sk, payload, ctx)"
+    Wrappers-->>Sender: "CompositeSignature (ML-DSA-65 + Ed25519)"
+    Sender->>Wire: "encode_wire_format(mlkem_ciphertext=ct, mldsa_signature=sig, payload=data)"
+    Wire->>Wire: "Validate FIPS max lengths (1568 / 4627 / 49856) & pack PQCWF1"
+    Wire-->>Sender: "frame bytes"
+    Sender->>Receiver: "Transmit PQCWF1 frame"
+    Receiver->>Wire: "decode_wire_format(frame)"
+    Wire->>Wire: "Verify MAGIC 'PQCWF1', version=1, u32 lengths, no trailing bytes"
+    Wire-->>Receiver: "DecodedWireFormat"
+    Receiver->>Wrappers: "composite_verify(...) & decapsulate_mlkem(sk, ct, 'ML-KEM-768')"
+    Wrappers-->>Receiver: "True & ss_receiver == ss_sender"
+```
+
 ## Usage
 
 ### The frame
