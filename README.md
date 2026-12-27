@@ -1,7 +1,7 @@
 # pqblocks-wire
 
 [![PyPI version](https://img.shields.io/pypi/v/pqblocks-wire.svg)](https://pypi.org/project/pqblocks-wire/)
-[![Docs](https://img.shields.io/badge/docs-pqblocks.github.io-059669.svg)](https://pqblocks.github.io/packages/wire/)
+[![Docs](https://img.shields.io/badge/docs-docs.pqblocks.org-059669.svg)](https://docs.pqblocks.org/packages/wire/)
 
 A small, length-prefixed binary frame (`PQCWF1`) that carries an ML-KEM ciphertext, an ML-DSA signature, an SLH-DSA signature and a payload, with a strict parser. It also has thin wrappers for ML-KEM / ML-DSA / SLH-DSA key generation, encapsulation and signing, a composite ML-DSA-65 + Ed25519 signature, and an X25519 + ML-KEM-768 hybrid secret.
 
@@ -187,4 +187,4 @@ The package handles key material but has had no external audit. It is **not FIPS
 ## Package Links
 
 - Package Registry: [PyPI (`pqblocks-wire`)](https://pypi.org/project/pqblocks-wire/)
-- Documentation: [PQBlocks Docs](https://pqblocks.github.io/packages/wire/)
+- Documentation: [PQBlocks Docs](https://docs.pqblocks.org/packages/wire/)
